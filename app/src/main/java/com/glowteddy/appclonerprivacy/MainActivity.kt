@@ -12,6 +12,9 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("profiles", MODE_PRIVATE) }
@@ -65,6 +68,14 @@ class MainActivity : Activity() {
             setOnClickListener { editDomains() }
         }
         content.addView(domainRow)
+        content.addView(Button(this).apply {
+            text = "Actualizar lista StevenBlack"
+            setOnClickListener { updateStevenBlack() }
+        })
+        content.addView(Button(this).apply {
+            text = "Editar excepciones (lista blanca)"
+            setOnClickListener { editAllowedDomains() }
+        })
         content.addView(space(12))
         content.addView(card("Perfiles por aplicación", "Activa el perfil DNS en las aplicaciones que quieras proteger. Si no marcas ninguna, el filtro se aplica a todas las aplicaciones compatibles."))
         content.addView(space(8))
@@ -125,11 +136,58 @@ class MainActivity : Activity() {
         content.addView(space(10))
         content.addView(text("Privacidad: el filtro funciona localmente. No elimina anuncios integrados ni puede bloquear DNS cifrado (DoH/DoT) o conexiones directas por IP. Las opciones de batería y permisos abren los ajustes de Android; no fuerzan cambios.", 11, Color.LTGRAY, false))
 
-        root.addView(text("App Cloner Privacy 1.1.0 • ajustes locales", 10, Color.GRAY, false).apply {
+        root.addView(text("App Cloner Privacy 1.2.0 • protección DNS", 10, Color.GRAY, false).apply {
             gravity = Gravity.CENTER
             setPadding(0, 10, 0, 0)
         })
         setContentView(root)
+    }
+
+
+    private fun editAllowedDomains() {
+        val input = EditText(this).apply {
+            setText(prefs.getString("allowed_domains", ""))
+            hint = "dominio-permitido.com"
+            minLines = 4
+            gravity = Gravity.TOP
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Dominios permitidos")
+            .setMessage("Un dominio por línea. Estas excepciones tienen prioridad sobre las listas de bloqueo.")
+            .setView(input)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar") { _, _ ->
+                prefs.edit().putString("allowed_domains", input.text.toString()).apply()
+                Toast.makeText(this, "Excepciones guardadas", Toast.LENGTH_SHORT).show()
+            }.show()
+    }
+
+    private fun updateStevenBlack() {
+        Toast.makeText(this, "Descargando lista de protección…", Toast.LENGTH_SHORT).show()
+        thread(name = "StevenBlackUpdater") {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "AppClonerPrivacy/1.2")
+                }
+                val domains = connection.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.mapNotNull { line ->
+                        val clean = line.substringBefore("#").trim()
+                        val parts = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
+                        if (parts.size >= 2 && (parts[0] == "0.0.0.0" || parts[0] == "127.0.0.1")) {
+                            parts.drop(1).filter { it.contains('.') && !it.startsWith("localhost") }
+                        } else emptyList()
+                    }.flatten().distinct().take(180000).joinToString("\n")
+                }
+                prefs.edit().putString("stevenblack_domains", domains).putLong("stevenblack_updated", System.currentTimeMillis()).apply()
+                runOnUiThread { Toast.makeText(this, "Lista actualizada: ${domains.lineSequence().count()} dominios", Toast.LENGTH_LONG).show() }
+            } catch (_: Exception) {
+                runOnUiThread { Toast.makeText(this, "No se pudo actualizar. Se conserva la lista anterior.", Toast.LENGTH_LONG).show() }
+            } finally { connection?.disconnect() }
+        }
     }
 
     private fun startFilter() {
