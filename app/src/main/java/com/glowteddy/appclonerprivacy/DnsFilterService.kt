@@ -135,7 +135,6 @@ class DnsFilterService : VpnService() {
             it.contains('.') && it.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '-' }
         } ?: ""
     }
-    }
 
     private fun readDomain(dns: ByteArray): String {
         try {
@@ -167,16 +166,17 @@ class DnsFilterService : VpnService() {
     private fun forward(query: ByteArray): ByteArray? {
         var socket: DatagramSocket? = null
         return try {
-            socket = DatagramSocket()
-            if (!protect(socket)) return null
-            socket.soTimeout = 2500
+            val dnsSocket = DatagramSocket()
+            socket = dnsSocket
+            if (!protect(dnsSocket)) return null
+            dnsSocket.soTimeout = 2500
             val address = InetAddress.getByName("94.140.14.14")
             val data = ByteArray(4096)
             for (server in listOf(address, InetAddress.getByName("94.140.15.15"))) {
                 try {
-                    socket.send(DatagramPacket(query, query.size, server, 53))
+                    dnsSocket.send(DatagramPacket(query, query.size, server, 53))
                     val packet = DatagramPacket(data, data.size)
-                    socket.receive(packet)
+                    dnsSocket.receive(packet)
                     if (packet.length >= 12) return data.copyOf(packet.length)
                 } catch (_: java.net.SocketTimeoutException) {
                     socket.soTimeout = 1800
