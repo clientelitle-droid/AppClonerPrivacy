@@ -14,3 +14,11 @@ Android no permite que una app normal clone universalmente otras apps ni modifiq
 
 ## Compilar
 GitHub Actions -> Android APK. El APK debug se publica como artefacto.
+
+
+## Version 1.1.0
+
+- Local DNS filtering through Android VpnService with user consent.
+- Editable domain blocklist and per-app VPN inclusion profiles.
+- Shortcuts to Android battery and app-permission settings.
+- App duplication with isolated storage is not implemented yet; it requires a managed Android work profile or OEM support.
