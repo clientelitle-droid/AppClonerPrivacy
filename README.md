@@ -22,3 +22,12 @@ GitHub Actions -> Android APK. El APK debug se publica como artefacto.
 - Editable domain blocklist and per-app VPN inclusion profiles.
 - Shortcuts to Android battery and app-permission settings.
 - App duplication with isolated storage is not implemented yet; it requires a managed Android work profile or OEM support.
+
+
+## Version 1.2.0
+- DNS-only VPN route to avoid capturing unrelated IP traffic.
+- AdGuard DNS primary and secondary upstream resolvers.
+- Optional StevenBlack hosts list downloaded on demand and stored locally.
+- User-managed allowlist; allowlist entries take precedence over blocked domains.
+- No analytics, advertising SDKs, or background list refresh. The list updates only when the user taps the update button.
+- DNS filtering does not block ads served from the same domain as content, encrypted DNS bypasses, or direct-IP connections.
