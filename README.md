@@ -1,0 +1,16 @@
+# App Cloner Privacy
+
+Aplicación Android nativa en Kotlin, ligera y sin anuncios propios.
+
+## Primera versión
+- Lista aplicaciones que se pueden iniciar.
+- Guarda perfiles locales por paquete.
+- No recopila ni transmite datos.
+- Interfaz oscura ligera.
+- Android 5.1+ (API 22).
+
+## Límites importantes
+Android no permite que una app normal clone universalmente otras apps ni modifique su código privado. Los perfiles de esta versión son preferencias locales y todavía no aplican bloqueos de red ni restricciones de procesos. La clonación aislada requiere soporte del sistema/perfil de trabajo. El bloqueo real de rastreadores requiere implementar y probar un filtro DNS/VPN con consentimiento explícito.
+
+## Compilar
+GitHub Actions -> Android APK. El APK debug se publica como artefacto.
