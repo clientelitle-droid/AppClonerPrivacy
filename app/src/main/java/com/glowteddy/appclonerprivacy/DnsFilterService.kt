@@ -19,7 +19,7 @@ class DnsFilterService : VpnService() {
     companion object {
         const val ACTION_START = "com.glowteddy.appclonerprivacy.START_DNS"
         const val ACTION_STOP = "com.glowteddy.appclonerprivacy.STOP_DNS"
-        const val DEFAULT_BLOCKLIST = "doubleclick.net\ngooglesyndication.com\ngoogle-analytics.com\napp-measurement.com\nadservice.google.com\nadnxs.com\ntaboola.com\noutbrain.com\nscorecardresearch.com\n Branch.io".replace(" Branch.io", "branch.io")
+        const val DEFAULT_BLOCKLIST = "doubleclick.net\ngooglesyndication.com\ngoogle-analytics.com\napp-measurement.com\nadservice.google.com\nadnxs.com\ntaboola.com\noutbrain.com\nscorecardresearch.com\nbranch.io"
         @Volatile var running = false
     }
 
