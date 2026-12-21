@@ -43,7 +43,7 @@ class DnsFilterService : VpnService() {
                 .setMtu(1500)
                 .addAddress("10.0.0.2", 32)
                 .addDnsServer("10.0.0.1")
-                .addRoute("10.0.0.0", 8)
+                .addRoute("10.0.0.1", 32)
             val prefs = getSharedPreferences("profiles", MODE_PRIVATE)
             val selected = prefs.all.filter { it.key.startsWith("profile_") && it.value == true }.keys
                 .map { it.removePrefix("profile_") }
@@ -115,11 +115,26 @@ class DnsFilterService : VpnService() {
     }
 
     private fun isBlocked(domain: String): Boolean {
-        val raw = getSharedPreferences("profiles", MODE_PRIVATE)
-            .getString("blocked_domains", DEFAULT_BLOCKLIST) ?: DEFAULT_BLOCKLIST
-        return raw.lines().map { it.trim().lowercase().removePrefix("*.").trimEnd('.') }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .any { domain == it || domain.endsWith(".$it") }
+        val prefs = getSharedPreferences("profiles", MODE_PRIVATE)
+        val normalized = domain.trim().lowercase().trimEnd('.')
+        val allow = prefs.getString("allowed_domains", "") ?: ""
+        if (allow.lineSequence().map { cleanDomain(it) }.any { it.isNotEmpty() && (normalized == it || normalized.endsWith(".$it")) }) return false
+        val local = prefs.getString("blocked_domains", DEFAULT_BLOCKLIST) ?: DEFAULT_BLOCKLIST
+        val remote = prefs.getString("stevenblack_domains", "") ?: ""
+        return (local + "\n" + remote).lineSequence().map { cleanDomain(it) }
+            .filter { it.isNotEmpty() }
+            .any { normalized == it || normalized.endsWith(".$it") }
+    }
+
+    private fun cleanDomain(line: String): String {
+        val value = line.substringBefore("#").trim().lowercase()
+        if (value.isEmpty()) return ""
+        val parts = value.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val candidate = if (parts.size > 1 && (parts[0] == "0.0.0.0" || parts[0] == "127.0.0.1" || parts[0] == "::1")) parts[1] else parts[0]
+        return candidate.removePrefix("*.").trimEnd('.').takeIf {
+            it.contains('.') && it.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '-' }
+        } ?: ""
+    }
     }
 
     private fun readDomain(dns: ByteArray): String {
@@ -155,12 +170,19 @@ class DnsFilterService : VpnService() {
             socket = DatagramSocket()
             if (!protect(socket)) return null
             socket.soTimeout = 2500
-            val address = InetAddress.getByName("1.1.1.1")
-            socket.send(DatagramPacket(query, query.size, address, 53))
+            val address = InetAddress.getByName("94.140.14.14")
             val data = ByteArray(4096)
-            val packet = DatagramPacket(data, data.size)
-            socket.receive(packet)
-            data.copyOf(packet.length)
+            for (server in listOf(address, InetAddress.getByName("94.140.15.15"))) {
+                try {
+                    socket.send(DatagramPacket(query, query.size, server, 53))
+                    val packet = DatagramPacket(data, data.size)
+                    socket.receive(packet)
+                    if (packet.length >= 12) return data.copyOf(packet.length)
+                } catch (_: java.net.SocketTimeoutException) {
+                    socket.soTimeout = 1800
+                }
+            }
+            null
         } catch (_: Exception) { null }
         finally { socket?.close() }
     }
